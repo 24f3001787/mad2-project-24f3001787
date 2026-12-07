@@ -1,12 +1,49 @@
-venv/
-__pycache__/
-*.pyc
-*.db
-.env
-.pytest_cache/
-node_modules/
-.DS_Store
 
+# Python
+__pycache__/
+*.py[codz]
+*$py.class
+*.so
+*.pyc
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Environment and database files
+.env
+.envrc
+*.db
+*.sqlite
+*.sqlite3
+instance/
+
+# Frontend
+node_modules/
+
+# IDE and system files
+.DS_Store
+.vscode/
+.idea/
+
+# Celery
 backend/celery
 backend/celerybeat-schedule*
+celerybeat-schedule*
+celerybeat.pid
+
+# Redis
+*.rdb
+*.aof
+*.pid
+
+# Generated reports
 backend/reports/*.csv
