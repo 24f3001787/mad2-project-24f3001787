@@ -1,0 +1,439 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trekking Management Application</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="/src/style.css" rel="stylesheet">
+</head>
+<body>
+<div id="app">
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+<div class="container">
+<a class="navbar-brand" href="#" @click.prevent="openView('home')">Trekking Management</a>
+<div class="d-flex align-items-center gap-2">
+<span v-if="user" class="text-white">{{ user.name }} ({{ user.role }})</span>
+<button v-if="user" class="btn btn-outline-light btn-sm" @click="logout">Logout</button>
+<button v-else class="btn btn-outline-light btn-sm" @click="openView('login')">Login</button>
+</div>
+</div>
+</nav>
+<main class="container py-4">
+<div v-if="message" class="alert" :class="'alert-'+messageType" role="alert">
+{{ message }}
+<button type="button" class="btn-close float-end" @click="message=''"></button>
+</div>
+<section v-if="activeView==='home'">
+<div class="text-center py-5">
+<h1>Trekking Management Application</h1>
+<p class="lead">Explore treks, manage bookings and organize trekking activities.</p>
+<div class="row justify-content-center g-3 mt-4">
+<div class="col-md-4" v-for="role in [{name:'Admin',description:'Manage treks, staff, users and reports.'},{name:'Trek Staff',description:'Manage assigned treks, slots and participants.'},{name:'Trekker',description:'Explore available treks and manage bookings.'}]" :key="role.name">
+<div class="card h-100 shadow-sm">
+<div class="card-body">
+<h5 class="card-title">{{ role.name }}</h5>
+<p class="card-text">{{ role.description }}</p>
+<button class="btn btn-primary" @click="selectedRole=role.name;openView('login')">Login as {{ role.name }}</button>
+</div>
+</div>
+</div>
+</div>
+<div class="mt-4">
+<button class="btn btn-success" @click="openView('register')">Register as Trekker</button>
+</div>
+</div>
+</section>
+<section v-if="activeView==='login'" class="row justify-content-center">
+<div class="col-md-6 col-lg-5">
+<div class="card shadow-sm">
+<div class="card-body">
+<h3 class="mb-3">Login</h3>
+<p v-if="selectedRole">Selected role: {{ selectedRole }}</p>
+<form @submit.prevent="submitLogin">
+<div class="mb-3">
+<label class="form-label">Email</label>
+<input type="email" class="form-control" v-model="loginForm.email" required>
+</div>
+<div class="mb-3">
+<label class="form-label">Password</label>
+<input type="password" class="form-control" v-model="loginForm.password" required>
+</div>
+<button class="btn btn-primary w-100" type="submit">Login</button>
+</form>
+<div class="mt-3 text-center">
+<button class="btn btn-link" @click="openView('register')">Register as a Trekker</button>
+<button class="btn btn-link" @click="openView('home')">Back</button>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section v-if="activeView==='register'" class="row justify-content-center">
+<div class="col-md-6 col-lg-5">
+<div class="card shadow-sm">
+<div class="card-body">
+<h3 class="mb-3">Trekker Registration</h3>
+<form @submit.prevent="submitRegister">
+<div class="mb-3">
+<label class="form-label">Full Name</label>
+<input class="form-control" v-model="registerForm.name" required>
+</div>
+<div class="mb-3">
+<label class="form-label">Email</label>
+<input type="email" class="form-control" v-model="registerForm.email" required>
+</div>
+<div class="mb-3">
+<label class="form-label">Password</label>
+<input type="password" class="form-control" v-model="registerForm.password" minlength="6" required>
+</div>
+<div class="mb-3">
+<label class="form-label">Phone</label>
+<input class="form-control" v-model="registerForm.phone">
+</div>
+<button class="btn btn-success w-100" type="submit">Register</button>
+</form>
+<div class="mt-3 text-center">
+<button class="btn btn-link" @click="openView('login')">Already registered? Login</button>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section v-if="user && activeView==='dashboard'">
+<div v-if="isAdmin">
+<h2 class="mb-3">Admin Dashboard</h2>
+<p>Welcome, {{ user.name }}</p>
+<div class="card mb-4">
+<div class="card-body">
+<h5>Add New Trek</h5>
+<form @submit.prevent="addTrek">
+<div class="row g-3">
+<div class="col-md-6">
+<label class="form-label">Trek Name</label>
+<input class="form-control" v-model="trekForm.name" required>
+</div>
+<div class="col-md-6">
+<label class="form-label">Location</label>
+<input class="form-control" v-model="trekForm.location" required>
+</div>
+<div class="col-md-4">
+<label class="form-label">Difficulty</label>
+<select class="form-select" v-model="trekForm.difficulty">
+<option>Easy</option>
+<option>Moderate</option>
+<option>Hard</option>
+</select>
+</div>
+<div class="col-md-4">
+<label class="form-label">Duration (days)</label>
+<input type="number" min="1" class="form-control" v-model.number="trekForm.duration_days" required>
+</div>
+<div class="col-md-4">
+<label class="form-label">Trek Date</label>
+<input type="date" class="form-control" v-model="trekForm.trek_date" required>
+</div>
+<div class="col-md-4">
+<label class="form-label">Maximum Participants</label>
+<input type="number" min="1" class="form-control" v-model.number="trekForm.max_participants" required>
+</div>
+<div class="col-md-4">
+<label class="form-label">Price</label>
+<input type="number" min="0" step="0.01" class="form-control" v-model.number="trekForm.price">
+</div>
+<div class="col-md-12">
+<label class="form-label">Description</label>
+<textarea class="form-control" rows="2" v-model="trekForm.description"></textarea>
+</div>
+</div>
+<button class="btn btn-primary mt-3" type="submit">Add Trek</button>
+</form>
+</div>
+</div>
+<div class="card mb-4">
+<div class="card-body">
+<h5>Create Trek Staff Account</h5>
+<form @submit.prevent="createStaff">
+<div class="row g-3">
+<div class="col-md-3">
+<label class="form-label">Name</label>
+<input class="form-control" v-model="staffForm.name" required>
+</div>
+<div class="col-md-3">
+<label class="form-label">Email</label>
+<input type="email" class="form-control" v-model="staffForm.email" required>
+</div>
+<div class="col-md-3">
+<label class="form-label">Password</label>
+<input type="password" class="form-control" v-model="staffForm.password" minlength="6" required>
+</div>
+<div class="col-md-3">
+<label class="form-label">Phone</label>
+<input class="form-control" v-model="staffForm.phone">
+</div>
+</div>
+<button class="btn btn-primary mt-3" type="submit">Create Staff</button>
+</form>
+</div>
+</div>
+<div class="card mb-4">
+<div class="card-body">
+<h5>All Treks</h5>
+<div class="table-responsive">
+<table class="table table-bordered table-striped align-middle">
+<thead>
+<tr>
+<th>ID</th>
+<th>Name</th>
+<th>Location</th>
+<th>Date</th>
+<th>Slots</th>
+<th>Status</th>
+<th>Approval</th>
+<th>Assigned Staff</th>
+<th>Approve</th>
+<th>Assign Staff ID</th>
+</tr>
+</thead>
+<tbody>
+<tr v-for="trek in treks" :key="trek.id">
+<td>{{ trek.id }}</td>
+<td>{{ trek.name }}</td>
+<td>{{ trek.location }}</td>
+<td>{{ trek.trek_date }}</td>
+<td>{{ trek.available_slots }} / {{ trek.max_participants }}</td>
+<td>{{ trek.status }}</td>
+<td>{{ trek.is_approved?'Approved':'Pending' }}</td>
+<td>{{ trek.assigned_staff_id || 'Not assigned' }}</td>
+<td>
+<button class="btn btn-sm btn-success" :disabled="trek.is_approved" @click="approveTrek(trek)">
+{{ trek.is_approved?'Approved':'Approve' }}
+</button>
+</td>
+<td>
+<div class="input-group input-group-sm">
+<input type="number" min="1" class="form-control" placeholder="Staff ID" v-model="assignIds[trek.id]">
+<button class="btn btn-primary" @click="assignStaff(trek)">Assign</button>
+</div>
+</td>
+</tr>
+<tr v-if="treks.length===0">
+<td colspan="10" class="text-center">No treks available.</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="card mb-4">
+<div class="card-body">
+<h5>Trek Staff</h5>
+<div class="table-responsive">
+<table class="table table-bordered table-striped">
+<thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Phone</th></tr></thead>
+<tbody>
+<tr v-for="person in staff" :key="person.id">
+<td>{{ person.id }}</td>
+<td>{{ person.name }}</td>
+<td>{{ person.email }}</td>
+<td>{{ person.phone || '-' }}</td>
+</tr>
+<tr v-if="staff.length===0"><td colspan="4" class="text-center">No staff accounts.</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="card mb-4">
+<div class="card-body">
+<h5>Users</h5>
+<div class="table-responsive">
+<table class="table table-bordered table-striped align-middle">
+<thead>
+<tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Account Status</th><th>Blacklist</th></tr>
+</thead>
+<tbody>
+<tr v-for="person in users" :key="person.id">
+<td>{{ person.id }}</td>
+<td>{{ person.name }}</td>
+<td>{{ person.email }}</td>
+<td>{{ person.role }}</td>
+<td>
+<button v-if="person.role!=='admin'" class="btn btn-sm" :class="person.is_active?'btn-danger':'btn-success'" @click="updateUserStatus(person,'is_active',!person.is_active)">
+{{ person.is_active?'Deactivate':'Activate' }}
+</button>
+<span v-else>Admin</span>
+</td>
+<td>
+<button v-if="person.role!=='admin'" class="btn btn-sm" :class="person.is_blacklisted?'btn-success':'btn-warning'" @click="updateUserStatus(person,'is_blacklisted',!person.is_blacklisted)">
+{{ person.is_blacklisted?'Remove Blacklist':'Blacklist' }}
+</button>
+<span v-else>-</span>
+</td>
+</tr>
+<tr v-if="users.length===0"><td colspan="6" class="text-center">No users found.</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="card mb-4">
+<div class="card-body">
+<h5>All Bookings</h5>
+<div class="table-responsive">
+<table class="table table-bordered table-striped">
+<thead><tr><th>ID</th><th>Trekker</th><th>Trek</th><th>Date</th><th>Status</th></tr></thead>
+<tbody>
+<tr v-for="booking in bookings" :key="booking.id">
+<td>{{ booking.id }}</td>
+<td>{{ booking.trekker_name || booking.trekker }}</td>
+<td>{{ booking.trek_name || booking.trek }}</td>
+<td>{{ booking.trek_date || booking.date }}</td>
+<td>{{ booking.status }}</td>
+</tr>
+<tr v-if="bookings.length===0"><td colspan="5" class="text-center">No bookings found.</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="card mb-4">
+<div class="card-body">
+<h5>Reports and Statistics</h5>
+<div class="row g-3">
+<div class="col-md-3"><div class="border rounded p-3">Total Trekkers: <strong>{{ reports.total_users || 0 }}</strong></div></div>
+<div class="col-md-3"><div class="border rounded p-3">Total Staff: <strong>{{ reports.total_staff || 0 }}</strong></div></div>
+<div class="col-md-3"><div class="border rounded p-3">Total Treks: <strong>{{ reports.total_treks || 0 }}</strong></div></div>
+<div class="col-md-3"><div class="border rounded p-3">Approved Treks: <strong>{{ reports.approved_treks || 0 }}</strong></div></div>
+<div class="col-md-3"><div class="border rounded p-3">Total Bookings: <strong>{{ reports.total_bookings || 0 }}</strong></div></div>
+<div class="col-md-3"><div class="border rounded p-3">Active Bookings: <strong>{{ reports.active_bookings || 0 }}</strong></div></div>
+<div class="col-md-3"><div class="border rounded p-3">Cancelled Bookings: <strong>{{ reports.cancelled_bookings || 0 }}</strong></div></div>
+<div class="col-md-3"><div class="border rounded p-3">Booking Revenue: <strong>{{ reports.revenue || 0 }}</strong></div></div>
+</div>
+<button class="btn btn-primary mt-3" @click="loadReports">Refresh Reports</button>
+<button class="btn btn-success mt-3" @click="exportBookings">Export Bookings CSV</button>
+</div>
+</div>
+</div>
+<div v-if="isStaff">
+<h2 class="mb-3">Trek Staff Dashboard</h2>
+<p>Welcome, {{ user.name }}</p>
+<h5>My Assigned Treks</h5>
+<div v-for="trek in treks" :key="trek.id" class="card mb-3">
+<div class="card-body">
+<h5>{{ trek.name }}</h5>
+<p>{{ trek.location }} | {{ trek.difficulty }} | {{ trek.duration_days }} days</p>
+<p>Date: {{ trek.trek_date }} | Slots: {{ trek.available_slots }} / {{ trek.max_participants }} | Status: {{ trek.status }}</p>
+<div class="row g-2 mt-2">
+<div class="col-md-4">
+<label class="form-label">Maximum Participants</label>
+<input type="number" min="1" class="form-control" v-model.number="trek.max_participants">
+</div>
+<div class="col-md-4">
+<label class="form-label">Available Slots</label>
+<input type="number" class="form-control" :value="trek.available_slots" disabled>
+</div>
+<div class="col-md-4 d-flex align-items-end">
+<button class="btn btn-primary w-100" @click="updateSlots(trek)">Update Slots</button>
+</div>
+</div>
+<div class="d-flex flex-wrap gap-2 mt-3">
+<button class="btn btn-success" :disabled="trek.status!=='closed'" @click="changeStatus(trek,'open')">Open</button>
+<button class="btn btn-secondary" :disabled="trek.status!=='open'" @click="changeStatus(trek,'closed')">Close</button>
+<button class="btn btn-warning" :disabled="trek.status!=='open'" @click="changeStatus(trek,'started')">Start Trek</button>
+<button class="btn btn-primary" :disabled="trek.status!=='started'" @click="changeStatus(trek,'completed')">Complete Trek</button>
+<button class="btn btn-outline-primary" @click="loadParticipants(trek)">View Participants</button>
+</div>
+<div v-if="selectedTrek && selectedTrek.id===trek.id" class="mt-3">
+<h6>Participants</h6>
+<table class="table table-sm table-bordered">
+<thead><tr><th>Name</th><th>Email</th><th>Phone</th></tr></thead>
+<tbody>
+<tr v-for="participant in participants" :key="participant.id">
+<td>{{ participant.name }}</td>
+<td>{{ participant.email }}</td>
+<td>{{ participant.phone || '-' }}</td>
+</tr>
+<tr v-if="participants.length===0"><td colspan="3">No participants found.</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<p v-if="treks.length===0">No treks have been assigned to you.</p>
+</div>
+<div v-if="isTrekker">
+<h2 class="mb-3">Trekker Dashboard</h2>
+<p>Welcome, {{ user.name }}</p>
+<h5>Available Treks</h5>
+<div class="card mb-3">
+<div class="card-body">
+<div class="row g-2">
+<div class="col-md-3">
+<input class="form-control" placeholder="Search trek name" v-model="filters.search">
+</div>
+<div class="col-md-3">
+<input class="form-control" placeholder="Location" v-model="filters.location">
+</div>
+<div class="col-md-2">
+<select class="form-select" v-model="filters.difficulty">
+<option value="">All Difficulties</option>
+<option>Easy</option>
+<option>Moderate</option>
+<option>Hard</option>
+</select>
+</div>
+<div class="col-md-2">
+<input type="number" min="1" class="form-control" placeholder="Duration (days)" v-model="filters.duration">
+</div>
+<div class="col-md-2">
+<button class="btn btn-success w-100" @click="filterTreks">Search</button>
+</div>
+</div>
+<button class="btn btn-outline-secondary btn-sm mt-2" @click="clearFilters">Clear Filters</button>
+</div>
+</div>
+<div class="row g-3">
+<div class="col-md-6 col-lg-4" v-for="trek in treks" :key="trek.id">
+<div class="card h-100 shadow-sm">
+<div class="card-body">
+<h5>{{ trek.name }}</h5>
+<p>{{ trek.location }} | {{ trek.difficulty }} | {{ trek.duration_days }} days</p>
+<p>Date: {{ trek.trek_date }}</p>
+<p>Slots: {{ trek.available_slots }} | Price: {{ trek.price }}</p>
+<button class="btn btn-primary" :disabled="trek.available_slots<=0" @click="bookTrek(trek)">Book Trek</button>
+</div>
+</div>
+</div>
+</div>
+<p v-if="treks.length===0" class="mt-3">No available treks match your search.</p>
+<hr class="my-4">
+<h5>My Bookings</h5>
+<div class="table-responsive">
+<table class="table table-bordered table-striped">
+<thead><tr><th>Trek</th><th>Date</th><th>Status</th><th>Action</th></tr></thead>
+<tbody>
+<tr v-for="booking in myBookings" :key="booking.id">
+<td>{{ booking.trek_name || (booking.trek && booking.trek.name) }}</td>
+<td>{{ booking.trek_date || (booking.trek && booking.trek.trek_date) }}</td>
+<td>{{ booking.status }}</td>
+<td>
+<button v-if="booking.status==='booked'" class="btn btn-sm btn-danger" @click="cancelBooking(booking)">Cancel</button>
+</td>
+</tr>
+<tr v-if="myBookings.length===0"><td colspan="4" class="text-center">You have no bookings yet.</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+</main>
+<footer class="bg-dark text-white text-center py-3 mt-5">
+<p class="mb-0">Trekking Management Application</p>
+</footer>
+</div>
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="/src/app.js"></script>
+</body>
+</html>

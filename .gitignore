@@ -1,0 +1,12 @@
+venv/
+__pycache__/
+*.pyc
+*.db
+.env
+.pytest_cache/
+node_modules/
+.DS_Store
+
+backend/celery
+backend/celerybeat-schedule*
+backend/reports/*.csv

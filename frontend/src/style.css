@@ -1,0 +1,36 @@
+
+body {
+background-color: #f5f7fa;
+font-family: Arial, sans-serif;
+min-height: 100vh;
+}
+.navbar-brand {
+font-size: 25px;
+letter-spacing: 1px;
+}
+h1,h2,h4,h5 {
+color: #174c3c;
+}
+.role-card {
+border: none;
+border-radius: 12px;
+box-shadow: 0 3px 12px rgba(0,0,0,0.08);
+height: 100%;
+}
+.role-card .card-body {
+text-align: center;
+}
+.form-card {
+max-width: 480px;
+}
+.card {
+border: none;
+border-radius: 10px;
+box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
+.btn-success {
+background-color: #198754;
+}
+footer {
+margin-top: 60px;
+}
