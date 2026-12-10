@@ -1,10 +1,17 @@
 
 from flask import Blueprint, jsonify, request, session
-from extensions import db
+from extensions import db, redis_client
 from models import User, Trek, Booking
 from routes.auth import role_required
 
 staff_bp = Blueprint("staff", __name__, url_prefix="/api/staff")
+
+
+def invalidate_trek_cache():
+    keys = list(redis_client.scan_iter("treks:approved:open:*"))
+    if keys:
+        redis_client.delete(*keys)
+
 
 @staff_bp.route("/treks", methods=["GET"])
 @role_required("staff")
@@ -22,6 +29,7 @@ def assigned_treks():
         "status": t.status,
         "is_approved": t.is_approved
     } for t in treks]), 200
+
 
 @staff_bp.route("/treks/<int:trek_id>/slots", methods=["PUT"])
 @role_required("staff")
@@ -53,12 +61,14 @@ def update_slots(trek_id):
     trek.available_slots = capacity - booked
 
     db.session.commit()
+    invalidate_trek_cache()
 
     return jsonify({
         "message": "Slots updated successfully",
         "max_participants": trek.max_participants,
         "available_slots": trek.available_slots
     }), 200
+
 
 @staff_bp.route("/treks/<int:trek_id>/status", methods=["PUT"])
 @role_required("staff")
@@ -107,11 +117,13 @@ def update_trek_status(trek_id):
 
     trek.status = status
     db.session.commit()
+    invalidate_trek_cache()
 
     return jsonify({
         "message": "Trek status updated",
         "status": trek.status
     }), 200
+
 
 @staff_bp.route("/treks/<int:trek_id>/participants", methods=["GET"])
 @role_required("staff")

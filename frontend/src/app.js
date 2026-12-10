@@ -1,8 +1,6 @@
-
 const { createApp } = Vue;
-
 createApp({
-data() {
+data(){
 return {
 user:null,
 message:"",
@@ -11,9 +9,12 @@ activeView:"home",
 selectedRole:"",
 loginForm:{email:"",password:""},
 registerForm:{name:"",email:"",password:"",phone:""},
+profileForm:{name:"",email:"",phone:""},
+showProfileEdit:false,
 trekForm:{name:"",description:"",location:"",difficulty:"Easy",duration_days:1,trek_date:"",max_participants:1,price:0},
 staffForm:{name:"",email:"",password:"",phone:""},
 filters:{search:"",location:"",difficulty:"",duration:""},
+adminSearch:{treks:"",staff:"",users:""},
 treks:[],
 staff:[],
 users:[],
@@ -22,18 +23,33 @@ myBookings:[],
 participants:[],
 reports:{},
 assignIds:{},
-selectedTrek:null
+selectedTrek:null,
+exportTaskId:null,
+exportingBookings:false,
+exportDownloadUrl:""
 };
 },
 computed:{
 isAdmin(){return this.user && this.user.role==="admin";},
 isStaff(){return this.user && this.user.role==="staff";},
-isTrekker(){return this.user && this.user.role==="trekker";}
+isTrekker(){return this.user && this.user.role==="trekker";},
+filteredAdminTreks(){
+const q=this.adminSearch.treks.toLowerCase().trim();
+return this.treks.filter(t=>String(t.name||"").toLowerCase().includes(q)||String(t.location||"").toLowerCase().includes(q));
+},
+filteredAdminStaff(){
+const q=this.adminSearch.staff.toLowerCase().trim();
+return this.staff.filter(s=>String(s.name||"").toLowerCase().includes(q)||String(s.email||"").toLowerCase().includes(q));
+},
+filteredAdminUsers(){
+const q=this.adminSearch.users.toLowerCase().trim();
+return this.users.filter(u=>String(u.name||"").toLowerCase().includes(q)||String(u.email||"").toLowerCase().includes(q)||String(u.role||"").toLowerCase().includes(q));
+}
 },
 async mounted(){
 try{
 const user=await this.api("/api/auth/me");
-if(user && user.id){
+if(user&&user.id){
 this.user=user;
 this.activeView="dashboard";
 await this.loadDashboard();
@@ -45,10 +61,7 @@ async api(url,options={}){
 const response=await fetch(url,{
 ...options,
 credentials:"same-origin",
-headers:{
-"Content-Type":"application/json",
-...(options.headers||{})
-}
+headers:{"Content-Type":"application/json",...(options.headers||{})}
 });
 const contentType=response.headers.get("content-type")||"";
 let data;
@@ -56,7 +69,7 @@ if(contentType.includes("application/json")){
 data=await response.json();
 }else{
 const responseText=await response.text();
-data={message:responseText || "The server returned an unexpected response."};
+data={message:responseText||"The server returned an unexpected response."};
 }
 if(!response.ok){
 throw new Error(data.error||data.message||"Request failed.");
@@ -69,21 +82,12 @@ this.messageType=type;
 },
 async submitLogin(){
 try{
-const roleMap={
-"Admin":"admin",
-"Trek Staff":"staff",
-"Trekker":"trekker"
-};
+const roleMap={"Admin":"admin","Trek Staff":"staff","Trekker":"trekker"};
 const selectedRole=roleMap[this.selectedRole]||"";
-
 const result=await this.api("/api/auth/login",{
 method:"POST",
-body:JSON.stringify({
-...this.loginForm,
-role:selectedRole
-})
+body:JSON.stringify({...this.loginForm,role:selectedRole})
 });
-
 this.user=result.user||result;
 this.loginForm={email:"",password:""};
 this.activeView="dashboard";
@@ -100,10 +104,7 @@ method:"POST",
 body:JSON.stringify(this.registerForm)
 });
 this.selectedRole="Trekker";
-this.loginForm={
-email:this.registerForm.email,
-password:""
-};
+this.loginForm={email:this.registerForm.email,password:""};
 this.registerForm={name:"",email:"",password:"",phone:""};
 this.activeView="login";
 this.showMessage("Registration successful. Please log in.");
@@ -125,6 +126,10 @@ this.bookings=[];
 this.myBookings=[];
 this.participants=[];
 this.reports={};
+this.exportTaskId=null;
+this.exportingBookings=false;
+this.exportDownloadUrl="";
+this.showProfileEdit=false;
 this.showMessage("Logged out successfully.");
 },
 async loadDashboard(){
@@ -243,9 +248,7 @@ async updateSlots(trek){
 try{
 await this.api("/api/staff/treks/"+trek.id+"/slots",{
 method:"PUT",
-body:JSON.stringify({
-max_participants:Number(trek.max_participants)
-})
+body:JSON.stringify({max_participants:Number(trek.max_participants)})
 });
 this.showMessage("Maximum participants updated successfully.");
 await this.loadDashboard();
@@ -253,7 +256,6 @@ await this.loadDashboard();
 this.showMessage(error.message,"danger");
 }
 },
-
 async loadParticipants(trek){
 try{
 this.selectedTrek=trek;
@@ -301,8 +303,65 @@ await this.loadDashboard();
 this.showMessage(error.message,"danger");
 }
 },
+openProfile(){
+this.profileForm={
+name:this.user.name||"",
+email:this.user.email||"",
+phone:this.user.phone||""
+};
+this.showProfileEdit=true;
+},
+async saveProfile(){
+try{
+const result=await this.api("/api/auth/me",{
+method:"PUT",
+body:JSON.stringify(this.profileForm)
+});
+this.user=result.user;
+this.showProfileEdit=false;
+this.showMessage("Profile updated successfully.");
+}catch(error){
+this.showMessage(error.message,"danger");
+}
+},
 exportBookings(){
 window.location.href="/api/admin/export";
+},
+async exportMyBookings(){
+try{
+this.exportingBookings=true;
+this.exportDownloadUrl="";
+const result=await this.api("/api/trekker/bookings/export",{method:"POST"});
+this.exportTaskId=result.task_id;
+this.showMessage("Export started. Preparing your booking history.");
+this.checkBookingExport(result.task_id);
+}catch(error){
+this.exportingBookings=false;
+this.showMessage(error.message,"danger");
+}
+},
+async checkBookingExport(taskId){
+try{
+const result=await this.api("/api/trekker/bookings/export/"+taskId);
+if(result.status==="SUCCESS"){
+this.exportingBookings=false;
+this.exportDownloadUrl=result.download_url;
+this.showMessage("Your booking history is ready to download.");
+}else if(result.status==="FAILURE"){
+this.exportingBookings=false;
+this.showMessage("Booking export failed. Please try again.","danger");
+}else{
+setTimeout(()=>{this.checkBookingExport(taskId);},2000);
+}
+}catch(error){
+this.exportingBookings=false;
+this.showMessage(error.message,"danger");
+}
+},
+downloadMyBookings(){
+if(this.exportDownloadUrl){
+window.location.href=this.exportDownloadUrl;
+}
 },
 openView(view){
 this.activeView=view;

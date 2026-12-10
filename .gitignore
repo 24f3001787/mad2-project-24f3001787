@@ -47,3 +47,6 @@ celerybeat.pid
 
 # Generated reports
 backend/reports/*.csv
+
+backend/reports/*.csv
+backend/reports/*.html

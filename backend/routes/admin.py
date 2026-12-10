@@ -1,11 +1,18 @@
 
 from flask import Blueprint, request, jsonify
 from datetime import datetime
-from extensions import db
+from extensions import db, redis_client
 from models import User, Trek, Booking
 from routes.auth import role_required
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
+
+
+def invalidate_trek_cache():
+    keys = list(redis_client.scan_iter("treks:approved:open:*"))
+    if keys:
+        redis_client.delete(*keys)
+
 
 @admin_bp.route("/treks", methods=["POST"])
 @role_required("admin")
@@ -38,7 +45,9 @@ def add_trek():
     )
     db.session.add(trek)
     db.session.commit()
+    invalidate_trek_cache()
     return jsonify({"message": "Trek added", "trek_id": trek.id}), 201
+
 
 @admin_bp.route("/treks", methods=["GET"])
 @role_required("admin")
@@ -58,6 +67,7 @@ def get_treks():
         "status": t.status,
         "assigned_staff_id": t.assigned_staff_id
     } for t in treks]), 200
+
 
 @admin_bp.route("/treks/<int:trek_id>", methods=["PUT"])
 @role_required("admin")
@@ -86,7 +96,9 @@ def update_trek(trek_id):
     if "price" in data:
         trek.price = float(data["price"])
     db.session.commit()
+    invalidate_trek_cache()
     return jsonify({"message": "Trek updated"}), 200
+
 
 @admin_bp.route("/staff", methods=["POST"])
 @role_required("admin")
@@ -107,6 +119,7 @@ def create_staff():
     db.session.commit()
     return jsonify({"message": "Staff account created", "staff_id": staff.id}), 201
 
+
 @admin_bp.route("/staff", methods=["GET"])
 @role_required("admin")
 def get_staff():
@@ -119,6 +132,7 @@ def get_staff():
         "is_active": s.is_active,
         "is_blacklisted": s.is_blacklisted
     } for s in staff]), 200
+
 
 @admin_bp.route("/treks/<int:trek_id>/assign/<int:staff_id>", methods=["PUT"])
 @role_required("admin")
@@ -133,7 +147,9 @@ def assign_staff(trek_id, staff_id):
         return jsonify({"error": "Cannot assign inactive or blacklisted staff"}), 400
     trek.assigned_staff_id = staff.id
     db.session.commit()
+    invalidate_trek_cache()
     return jsonify({"message": "Staff assigned successfully"}), 200
+
 
 @admin_bp.route("/users", methods=["GET"])
 @role_required("admin")
@@ -148,6 +164,7 @@ def get_users():
         "is_active": u.is_active,
         "is_blacklisted": u.is_blacklisted
     } for u in users]), 200
+
 
 @admin_bp.route("/users/<int:user_id>/status", methods=["PUT"])
 @role_required("admin")
@@ -168,7 +185,10 @@ def update_user_status(user_id):
             synchronize_session=False
         )
     db.session.commit()
+    if user.role == "staff":
+        invalidate_trek_cache()
     return jsonify({"message": "User status updated"}), 200
+
 
 @admin_bp.route("/bookings", methods=["GET"])
 @role_required("admin")
